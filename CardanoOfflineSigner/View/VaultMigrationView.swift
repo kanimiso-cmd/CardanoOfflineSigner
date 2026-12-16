@@ -18,7 +18,8 @@ struct VaultMigrationView: View {
     @State private var progress = 0.0
     @State private var selected: Set<UUID> = []
     @State private var fingerprint = ""
-    @State private var password = ""
+    @State private var input = AppPasswordInput()
+    @FocusState private var editingCode: Bool
     @State private var error: String?
 
     private enum Phase {
@@ -74,18 +75,20 @@ struct VaultMigrationView: View {
                         Text(appText("移行先端末に表示される16桁コードを入力してください。", "Enter the 16-character code displayed on the receiving iPhone."))
                         TextField(appText("ハイフンは省略", "Hyphens optional"), text: $fingerprint)
                             .textFieldStyle(.roundedBorder)
+                            .focused($editingCode)
+                            .onChange(of: editingCode) { _, editing in
+                                if editing { input.close() }
+                            }
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .accessibilityLabel(appText("移行先コード。ハイフンは省略できます。", "Transfer code. Hyphens are optional."))
                             .monospaced()
-                        SecureField(appText("アプリパスワード", "App password"), text: $password)
-                            .textFieldStyle(.roundedBorder)
-                            .keyboardType(.numberPad)
+                        AppPasswordField(input: $input) { editingCode = false }
                         AttemptsLabel(authentication: authentication)
                         Text(appText("5回連続で間違えると、保管済みの秘密鍵と認証設定が消去されます。", "Five consecutive incorrect passwords will erase saved private keys and authentication settings."))
                             .font(.footnote)
                         Button(appText("承認して暗号化された鍵QRを表示", "Approve and show encrypted keys")) { send(request) }
-                            .disabled(fingerprint.isEmpty || !AppPassword.isValid(password))
+                            .disabled(fingerprint.isEmpty || !AppPassword.isValid(input[.password]))
                     case .outgoing(let outgoing):
                         AnimatedURView(ur: outgoing.qr, title: appText("暗号化された鍵QR", "Encrypted key QR"),
                             scanInstruction: appText("新端末で読み取ってください。登録後、新端末に受領確認QRが表示されます。", "Scan with the receiving iPhone. Once the keys are saved, a receipt QR code will appear there."),
@@ -106,6 +109,7 @@ struct VaultMigrationView: View {
                 .padding()
                 .multilineTextAlignment(.center)
             }
+            .appPasswordKeypad($input)
             .navigationTitle(appText("鍵の引っ越し", "Transfer keys"))
             .toolbar { Button(appText("閉じる", "Close")) { dismiss() } }
         }
@@ -171,7 +175,7 @@ struct VaultMigrationView: View {
         phase = .start
         selected.removeAll()
         fingerprint = ""
-        password = ""
+        input.clear()
     }
 
     private func selection(for id: UUID) -> Binding<Bool> {
@@ -220,7 +224,9 @@ struct VaultMigrationView: View {
         let ids = entries.map(\.id).filter { selected.contains($0) }
         guard scenePhase == .active, airGap.gate.access == .unlocked,
               authentication.state == .authenticated, !ids.isEmpty else { return }
-        defer { password = "" }
+        editingCode = false
+        let password = input[.password]
+        input.clear()
         var approval = CardanoMigrationApprovalGate()
         approval.setRequest(request)
         do {
@@ -244,6 +250,7 @@ struct VaultMigrationView: View {
             }
         case .rejected(let message):
             error = message
+            input.retry()
         }
     }
 }

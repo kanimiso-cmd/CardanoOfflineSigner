@@ -264,8 +264,7 @@ final class StartupAuthentication: ObservableObject {
 
 struct StartupAuthenticationView: View {
     @ObservedObject var authentication: StartupAuthentication
-    @State private var password = ""
-    @State private var confirmation = ""
+    @State private var input = AppPasswordInput()
     @State private var enableFaceID = false
 
     var body: some View {
@@ -280,27 +279,26 @@ struct StartupAuthenticationView: View {
                     ProgressView(appText("認証設定を確認中…", "Checking authentication settings…"))
                 case .setup:
                     Text(appText("ログインと署名承認に使う半角数字4〜12桁を設定してください。5回連続で間違えると、保管済みの秘密鍵と認証設定が消去されます。", "Choose 4 to 12 digits (0–9) for login and signing. Five consecutive incorrect passwords will erase saved private keys and authentication settings."))
-                    passwordField(appText("新しいアプリパスワード", "New app password"), value: $password)
-                    passwordField(appText("確認用パスワード", "Confirm password"), value: $confirmation)
+                    AppPasswordField(input: $input, field: .new)
+                    AppPasswordField(input: $input, field: .confirmation)
+                        .disabled(!AppPassword.isValid(input[.new]))
+                    if input.mismatch {
+                        Text(appText("確認入力が一致しません。", "The entries do not match.")).foregroundStyle(.red)
+                    }
                     if authentication.canUseFaceID {
                         Toggle(appText("Face IDを使用する", "Use Face ID"), isOn: $enableFaceID)
                     }
-                    Button(appText("決定", "Confirm")) {
-                        authentication.setUp(password, confirmation: confirmation, enableFaceID: enableFaceID)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!AppPassword.isValid(password) || password != confirmation)
+                    Button(appText("決定", "Confirm"), action: submit)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!input.newPasswordMatches)
                 case let .login(remaining, _):
                     if authentication.isCheckingFaceID {
                         ProgressView(appText("Face IDで認証中…", "Authenticating with Face ID…"))
                     } else {
-                        passwordField(appText("アプリパスワード", "App password"), value: $password)
-                        Button(appText("ログイン", "Log in")) {
-                            authentication.enterPassword(password)
-                            password = ""
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!AppPassword.isValid(password))
+                        AppPasswordField(input: $input)
+                        Button(appText("ログイン", "Log in"), action: submit)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!AppPassword.isValid(input[.password]))
                         Text(appText("パスワードを試せる残り回数は\(remaining)回です。", "Password attempts remaining – \(remaining)"))
                         Text(appText("5回連続で間違えると、保管済みの秘密鍵と認証設定が消去されます。", "Five consecutive incorrect passwords will erase saved private keys and authentication settings."))
                             .foregroundStyle(.secondary)
@@ -325,17 +323,29 @@ struct StartupAuthenticationView: View {
             .padding(24)
             .frame(maxWidth: .infinity)
         }
+        .appPasswordKeypad($input, onSubmit: submit)
         .onAppear {
             authentication.loadIfNeeded()
             authentication.tryAutomaticLogin()
         }
     }
 
-    private func passwordField(_ title: String, value: Binding<String>) -> some View {
-        SecureField(title, text: value)
-            .textFieldStyle(.roundedBorder)
-            #if os(iOS)
-            .keyboardType(.numberPad)
-            #endif
+    private func submit() {
+        switch authentication.state {
+        case .setup:
+            guard input.newPasswordMatches else { return }
+            authentication.setUp(input[.new], confirmation: input[.confirmation], enableFaceID: enableFaceID)
+            input.clear()
+        case .login:
+            guard !authentication.isCheckingFaceID, AppPassword.isValid(input[.password]) else { return }
+            authentication.enterPassword(input[.password])
+            if case .login = authentication.state {
+                input.retry()
+            } else {
+                input.clear()
+            }
+        default:
+            input.clear()
+        }
     }
 }

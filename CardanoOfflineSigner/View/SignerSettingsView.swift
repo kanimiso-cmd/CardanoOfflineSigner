@@ -66,42 +66,31 @@ struct AttemptsLabel: View {
 private struct ChangePasswordView: View {
     @Environment(\.dismiss) private var dismiss
     let authentication: StartupAuthentication
-    @State private var current = ""
-    @State private var new = ""
-    @State private var confirmation = ""
+    @State private var input = AppPasswordInput()
     @State private var error: String?
 
     var body: some View {
         Form {
             Section {
-                SecureField(appText("現在のパスワード", "Current password"), text: $current)
+                AppPasswordField(input: $input, field: .current)
                 AttemptsLabel(authentication: authentication)
             } footer: {
                 Text(appText("5回連続で間違えると、保管済みの秘密鍵と認証設定が消去されます。", "Five consecutive incorrect passwords will erase saved private keys and authentication settings."))
             }
             Section(appText("半角数字4〜12桁", "4 to 12 digits (0–9)")) {
-                SecureField(appText("新しいアプリパスワード", "New app password"), text: $new)
-                SecureField(appText("確認用パスワード", "Confirm password"), text: $confirmation)
-                if !confirmation.isEmpty && new != confirmation {
+                AppPasswordField(input: $input, field: .new)
+                    .disabled(!AppPassword.isValid(input[.current]))
+                AppPasswordField(input: $input, field: .confirmation)
+                    .disabled(!AppPassword.isValid(input[.current]) || !AppPassword.isValid(input[.new]))
+                if input.mismatch {
                     Text(appText("確認入力が一致しません。", "The entries do not match.")).foregroundStyle(.red)
                 }
             }
             if let error { Text(error).foregroundStyle(.red) }
-            Button(appText("決定", "Confirm")) {
-                let result = authentication.changePassword(current: current, new: new, confirmation: confirmation)
-                current = ""
-                switch result {
-                case .approved:
-                    new = ""
-                    confirmation = ""
-                    dismiss()
-                case .rejected(let message):
-                    error = message
-                }
-            }
-            .disabled(!AppPassword.isValid(current) || !AppPassword.isValid(new) || new != confirmation)
+            Button(appText("決定", "Confirm"), action: submit)
+                .disabled(!AppPassword.isValid(input[.current]) || !input.newPasswordMatches)
         }
-        .keyboardType(.numberPad)
+        .appPasswordKeypad($input, onSubmit: submit)
         .navigationTitle(appText("パスワードの変更", "Change password"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
@@ -109,6 +98,20 @@ private struct ChangePasswordView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button(appText("キャンセル", "Cancel")) { dismiss() }
             }
+        }
+    }
+
+    private func submit() {
+        guard AppPassword.isValid(input[.current]), input.newPasswordMatches else { return }
+        switch authentication.changePassword(
+            current: input[.current], new: input[.new], confirmation: input[.confirmation]
+        ) {
+        case .approved:
+            input.clear()
+            dismiss()
+        case .rejected(let message):
+            error = message
+            input.retry(.current)
         }
     }
 }

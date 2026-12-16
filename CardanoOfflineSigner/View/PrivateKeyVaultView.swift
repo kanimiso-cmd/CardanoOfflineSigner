@@ -211,7 +211,7 @@ private struct VaultDeleteKeyView: View {
     let entry: PrivateKeyVault.Entry
     let authentication: StartupAuthentication
     @Environment(\.dismiss) private var dismiss
-    @State private var password = ""
+    @State private var input = AppPasswordInput()
     @State private var errorMessage: String?
 
     var body: some View {
@@ -219,18 +219,16 @@ private struct VaultDeleteKeyView: View {
             Form {
                 Section {
                     Text(appText("「\(entry.name)」を削除します。削除後は、このアプリから復元できません。", "Delete “\(entry.name)”? You cannot recover it from this app after deletion."))
-                    SecureField(appText("アプリパスワード", "App password"), text: $password)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
+                    AppPasswordField(input: $input)
                     AttemptsLabel(authentication: authentication)
                     if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
                     Button(appText("承認して鍵を削除する", "Approve and delete key"), role: .destructive) { delete() }
-                        .disabled(!AppPassword.isValid(password))
+                        .disabled(!AppPassword.isValid(input[.password]))
                 } footer: {
                     Text(appText("アプリパスワードの照合に5回連続で失敗すると、保管済みのすべての秘密鍵と認証設定が消去されます。", "Five consecutive incorrect passwords will erase all saved keys and authentication settings."))
                 }
             }
+            .appPasswordKeypad($input)
             .navigationTitle(appText("鍵の削除を確認", "Confirm key deletion"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -241,9 +239,9 @@ private struct VaultDeleteKeyView: View {
     }
 
     private func delete() {
-        defer { password = "" }
-        switch authentication.authorizeWithAppPassword(password) {
+        switch authentication.authorizeWithAppPassword(input[.password]) {
         case .approved:
+            input.clear()
             do {
                 try PrivateKeyVault.live().delete(id: entry.id)
                 dismiss()
@@ -252,6 +250,7 @@ private struct VaultDeleteKeyView: View {
             }
         case .rejected(let message):
             errorMessage = message
+            input.retry()
         }
     }
 }

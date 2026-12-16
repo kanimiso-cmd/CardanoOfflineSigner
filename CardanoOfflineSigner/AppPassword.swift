@@ -71,6 +71,7 @@ struct KeychainAppPasswordStore: AppPasswordStore {
 }
 
 struct AppPassword {
+    static let lengths = 4...12
     static let maximumFailures = 5
     private static let saltSize = 16
     private static let verifierSize = 32
@@ -96,7 +97,7 @@ struct AppPassword {
 
     static func isValid(_ password: String) -> Bool {
         let bytes = password.utf8
-        return (4...12).contains(bytes.count) && bytes.allSatisfy { (48...57).contains($0) }
+        return lengths.contains(bytes.count) && bytes.allSatisfy { (48...57).contains($0) }
     }
 
     func state() throws -> State {
