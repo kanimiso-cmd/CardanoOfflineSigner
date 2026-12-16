@@ -1,0 +1,3 @@
+"NSBluetoothAlwaysUsageDescription" = "Bluetoothがオフになっているか確認します。";
+"NSCameraUsageDescription" = "ウォレット接続、取引署名、鍵の引っ越しのQRコードを読み取ります。";
+"NSFaceIDUsageDescription" = "ログインと取引への署名承認にFace IDを使用します。";

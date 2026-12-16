@@ -1,0 +1,4 @@
+module CardanoRustBridge {
+    header "cardano_ios_bridge.h"
+    export *
+}

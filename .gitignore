@@ -1,0 +1,29 @@
+# macOS and per-user Xcode state
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcresult
+
+# Local backups and intermediate Rust framework exports
+/backup/
+/xcframework-build/
+/CardanoRustBridge Previous Swap.xcframework/
+/CardanoRustBridge_15G12_old.xcframework/
+
+# Local developer test screens and synthetic fixtures
+/CardanoOfflineSigner/LocalTests/
+
+# Per-developer Apple code signing
+/Signing.local.xcconfig
+
+# Local builds, signing material and personal settings
+/*.xcframework/
+/.bridge-build.*/
+*.p12
+*.p8
+*.mobileprovision
+*.pem
+*.key
+.env
+.env.*

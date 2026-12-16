@@ -1,0 +1,3 @@
+"NSBluetoothAlwaysUsageDescription" = "Check whether Bluetooth is turned off.";
+"NSCameraUsageDescription" = "Scan QR codes to connect a wallet, sign transactions, and transfer keys.";
+"NSFaceIDUsageDescription" = "Use Face ID to log in and approve transaction signing.";

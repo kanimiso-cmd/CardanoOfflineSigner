@@ -1,0 +1,255 @@
+{\rtf1\ansi\ansicpg932\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fnil\fcharset0 HelveticaNeue-Bold;\f1\fnil\fcharset0 HelveticaNeue;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs46 \cf0 CardanoOfflineSigner Screen Flow Specification\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 English version\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs34 \cf0 Language and common rules\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 The first release supports English and Japanese. Screen 1.1 shows both languages. The Japanese specification is the reference for subsequent screens. Screen transitions and processing conditions are shared across both languages.\
+\
+From the second launch onward, input, review, QR scanning, and QR display screens provide Cancel or Back. Stopping an operation discards unconfirmed input and approval and returns to the originating screen. Saved keys and address memos are kept. If the vault is empty, show 1.4 and return there when a child screen is canceled.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs34 \cf0 1. First launch\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 \
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 1.1 Language\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 - Heading: Language. Options: English (default) and \uc0\u26085 \u26412 \u35486 .\
+- The confirmation button reads Confirm or \uc0\u27770 \u23450 , according to the selected language.\
+- Japanese notice: \uc0\u12371 \u12398 \u12450 \u12503 \u12522 \u12434 \u20351 \u29992 \u12377 \u12427 \u12395 \u12399 \u12289 iPhone\u12398 \u12497 \u12473 \u12467 \u12540 \u12489 \u12434 \u26377 \u21177 \u12395 \u12375 \u12390 \u12367 \u12384 \u12373 \u12356 \u12290 \
+- English notice: This app requires a passcode on this iPhone.\
+- Confirm to continue to 1.2.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 1.2 Confirm communications are off\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 - Ask the user to check cellular, Wi-Fi, Bluetooth, satellite communications, and AirDrop settings.\
+- To turn Wi-Fi and Bluetooth off completely, direct the user to iPhone Settings.\
+- Present Lockdown Mode as an optional recommendation.\
+- Tap I've checked to continue to 1.3. If the app detects communications, display 1.z.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 1.3 Set an app password\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 - Enter a password of 4 to 12 digits (0\'969) for app login and signing approval.\
+- Enter the same password again to confirm it.\
+- Turn on Use Face ID to enable Face ID.\
+- Tap Confirm to save the authentication settings and continue to 1.4.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 1.4 Add a wallet\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 Show this screen whenever the user is authenticated and the vault has no keys. This applies after initial setup, after a subsequent login, and after deletion of the last key. The Add a key action in the key list also opens this screen.\
+\
+- Create a new wallet \uc0\u8594  1.4.1a\
+- Restore from a seed phrase \uc0\u8594  1.4.2a\
+- Receive keys from another iPhone \uc0\u8594  the receive flow in 3.3.3\
+\
+After successful registration or receipt, continue to 3 if the user arrived from initial setup or with an empty vault. If the user arrived from the key list (3.2.1), return to that list. If registration fails, show an error on the current screen and let the user retry or cancel safely.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.1a Create a wallet \'97 display the 24-word phrase\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Display the generated 24 words with their positions. Explain the exposure risk of keeping the phrase in a phone or computer note or photographing it. Advise the user to keep a handwritten copy or use a steel backup. Once the user has recorded it, continue to 1.4.1b.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.1b Create a wallet \'97 verify the backup\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Enter the 24 words from the backup using English letters. Show entered words with their positions. Tapping a word lets the user correct it. On Verify, if all 24 words match in order, ask \'93Would you like to set a passphrase?\'94 Choose Set a passphrase to go to 1.4.3. Choose Skip to generate the key without a passphrase and go to 1.4.4. If any word is incorrect, let the user correct the input.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.2a Select the original wallet\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 - Standard Cardano wallet (such as Daedalus or Yoroi) \uc0\u8594  1.4.2b\
+- Trezor T \uc0\u8594  1.4.2c\
+- Ledger Nano series \uc0\u8594  1.4.2d\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.2b Restore a standard Cardano wallet\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Choose 15 or 24 words. Enter the words using English letters. Show entered words with their positions and let the user tap a word to correct it. On Verify, if the seed phrase passes validation, ask \'93Did you use a passphrase?\'94 Choose Yes to go to 1.4.3. Choose No to generate the key without a passphrase and go to 1.4.4. If validation fails, let the user correct the input.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.2c Restore a Trezor wallet\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Choose 12 or 24 words. Use the same entry, correction, validation, and passphrase choice as in 1.4.2b.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.2d Restore a Ledger Nano wallet\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Enter 24 words. Use the same entry, correction, validation, and passphrase choice as in 1.4.2b.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.3 Enter a passphrase\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Open this shared screen when the user chooses Set a passphrase during wallet creation or Yes during restoration. The same screen supports new wallets and restores from standard Cardano, Trezor, and Ledger wallets. For a new wallet, enter a passphrase and reenter it to confirm. For restoration, enter the original passphrase. Once confirmed, generate the key using the selected wallet format and continue to 1.4.4.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 1.4.4 Name and save the wallet\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Enter a wallet name. All languages and both full-width and half-width characters are accepted. A blank name cannot be saved. Tap Confirm to save the name and key to the vault. When the operation succeeds, follow the return path in 1.4.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 1.z Communications detected \'97 lock (all screens)\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 Monitor communications while the app is in use. If detected, immediately show this screen and lock the app from any screen. Interrupt any signing or key transfer in progress and discard its approval.\
+\
+- Message: \'93Communications are enabled. Check your iPhone settings.\'94\
+- Show only the items the app detected. Show an available network connection or Bluetooth according to the detection result. Features whose state cannot be checked by the app are listed for user verification in 1.2.\
+- Once communications have been checked again, go to 2.1 if app authentication is configured. Otherwise, return to the unfinished initial setup step.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs34 \cf0 2. Subsequent launches\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 \
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 2.1 Log in\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 If Face ID is enabled, start it automatically after confirming communications are off. Successful facial recognition logs the user in. If Face ID is disabled, unavailable, unsuccessful, or canceled, show the app password screen.\
+\
+Show a numeric password field, the number of attempts remaining, and a Log in button. Reset the app after five consecutive incorrect app password attempts. After authentication, go to 3 if the vault contains at least one key or to 1.4 if it is empty.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs34 \cf0 3. Home screen\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 - Sign a transaction \uc0\u8594  3.1.1\
+- Manage wallets and keys \uc0\u8594  3.2.1\
+- Settings button (gear, top right) \uc0\u8594  3.3\
+- Notice: \'93Keep your iPhone passcode enabled. If you turn it off, saved private keys will become inaccessible.\'94\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 3.1 Sign a transaction\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 \
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.1.1 Scan a signing request\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Open the camera and show \'93Scan the transaction QR code displayed in your wallet app.\'94 When scanning an animated QR code, show a progress bar and percentage. After successful scanning and validation, continue to 3.1.2. Back returns to 3.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.1.2 Review the transaction\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Show the transaction details, full address and amount for every output, and any saved destination name. Offer an action to add a memo for an unregistered destination. Detailed design of the UTxO visualizer is deferred.\
+\
+Sign continues to 3.1.3. Cancel asks for confirmation, then returns to 3 if the user confirms.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.1.3 Select a signing key and approve\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Select a signing key from the vault. Use Face ID, when available, or the app password to approve signing. Show the number of attempts remaining on the password screen. Continue to 3.1.4 after successful approval and signing. Back discards approval and returns to 3.1.2.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.1.4 Show the signed transaction QR\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Display the QR code containing the signed data and direct the user to scan it with the wallet app. Done closes the QR screen and returns to 3.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 3.2 Manage wallets and keys\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 \
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.2.1 Key list\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Add a key opens 1.4. For each saved key, show its identifying icon, its name, and a More (\'85) menu.\
+\
+- Connect to a wallet app \uc0\u8594  Scan a connection request QR / Show a public-key QR\
+- Verify the seed phrase backup \uc0\u8594  Show whether it matches the selected key\
+- Rename the key\
+- Delete the key \uc0\u8594  Require app password approval before deleting\
+\
+Return to the key list after adding, updating, or deleting a key. If the last key is deleted, go to 1.4.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b\fs28 \cf0 3.3 Settings\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0\fs24 \cf0 - Change app password \uc0\u8594  3.3.1\
+- Change Face ID settings \uc0\u8594  3.3.2\
+- Transfer keys to another iPhone \uc0\u8594  3.3.3\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.3.1 Change the app password\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Show fields for the current password, a new password of 4 to 12 digits (0\'969), and confirmation of the new password. On Confirm, verify the current password and check that the new entries match before saving. Return to 3.3 on success or cancellation.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.3.2 Change Face ID settings\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Show an Enable Face ID toggle that reflects the current app setting. Return to 3.3 after changing the setting or selecting Back.\
+\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f0\b \cf0 3.3.3 Transfer keys to another iPhone\
+\pard\tx560\tx1120\tx1680\tx2240\tx2800\tx3360\tx3920\tx4480\tx5040\tx5600\tx6160\tx6720\slleading60\pardirnatural\partightenfactor0
+
+\f1\b0 \cf0 Offer Select keys to send and Receive keys from another iPhone. If opened from 1.4, go directly to the receive flow.\
+\
+- Sender: Select one or more keys before scanning the transfer request QR. Enter the 16-character code shown on the receiving iPhone. Hyphens are optional. Approve with the app password, then show the QR code containing the encrypted keys and names.\
+- Receiver: Show the transfer request QR and scan the encrypted key QR from the sending iPhone. Save the keys and names, verify the saved contents, then show a receipt QR.\
+- The sender can select Verify transfer to scan the receipt QR and see the result, or select Finish without verification. The sending iPhone keeps its keys after the transfer.\
+- If opened from Settings, return to 3.3 when finished or canceled. If opened from 1.4, follow its completion and cancellation paths.\
+}

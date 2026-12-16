@@ -1,0 +1,12 @@
+[package]
+name = "cardano-ios-bridge"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cardano-serialization-lib = "17.0.0"
+sha2 = "0.11.1"
+minicbor = { version = "2.3", features = ["alloc"] }
+
+[lib]
+crate-type = ["staticlib", "rlib"]

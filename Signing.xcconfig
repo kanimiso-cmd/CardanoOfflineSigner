@@ -1,0 +1,2 @@
+// Set DEVELOPMENT_TEAM in Signing.local.xcconfig for device builds.
+#include? "Signing.local.xcconfig"

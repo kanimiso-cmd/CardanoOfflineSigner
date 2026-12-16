@@ -1,0 +1,9 @@
+/target
+
+# macOS and local framework build outputs
+.DS_Store
+/CardanoRustBridge*.xcframework/
+/xcframework-build*/
+
+# Local developer integration tests and synthetic fixtures
+/LocalTests/
