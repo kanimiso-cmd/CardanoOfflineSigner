@@ -1,0 +1,85 @@
+CardanoOfflineSigner 非商用ライセンス 1.0
+Copyright (c) 2026 kanimiso-cmd
+
+1. 対象
+
+本ライセンスは、CardanoOfflineSigner のうち、著作権者が権利を持つソースコード、
+スクリプト、設定、文書およびこれらから作成した実行形式（以下「本ソフトウェア」）
+に適用します。第三者の著作物には、それぞれのライセンスが適用されます。
+第三者の著作物に関する情報は THIRD_PARTY_NOTICES.md を参照してください。
+
+2. 許可する行為
+
+著作権者は、非商用目的に限り、誰にでも、世界中で無償かつ非独占的に、
+本ソフトウェアを使用、複製、改変、翻訳、公開および再配布することを許可します。
+改変の有無やソースコード・実行形式の別を問いません。改変したソースコードを
+公開する義務はありません。
+
+非商用とは、主な目的が事業上の利益または金銭的な対価を得ることではない場合を
+いいます。個人が事業とは別に自分のウォレットを管理し、自分の資産に関する
+取引に署名することは、非商用利用に含みます。
+
+3. 商用利用
+
+本ソフトウェアやその改変版の販売、有料サービスへの組み込み、顧客向けの業務での
+利用など、商用利用には著作権者の事前の書面による許可が必要です。無償で配布する
+場合でも、商用目的であれば同じ扱いです。
+
+4. 無保証と責任の制限
+
+本ソフトウェアは現状のまま提供されます。適用法令で認められる最大限の範囲で、
+著作権者および貢献者は、安全性、正確性、商品性、特定目的への適合性、第三者の
+権利を侵害しないことを含め、明示・黙示を問わず、いかなる保証もしません。
+
+適用法令で認められる最大限の範囲で、著作権者および貢献者は、本ソフトウェアの
+使用、使用不能、改変または配布に起因または関連する損害について、契約、不法行為
+その他の法的根拠を問わず責任を負いません。これには秘密鍵やデータの漏えい・消失、
+誤送金、暗号資産の喪失、逸失利益その他の直接・間接の損害を含みます。
+法令上、免除または制限できない責任には、この免責・制限は適用されません。
+
+日本語版を正文とし、以下の英訳は参考のために提供します。
+
+
+CardanoOfflineSigner Noncommercial License 1.0
+English translation for reference. The Japanese text governs.
+
+1. Scope
+
+This license covers the copyright holder's own source code, scripts,
+configuration, documentation and resulting executables in CardanoOfflineSigner
+(the "Software"). Third-party materials remain subject to their respective
+licenses. See THIRD_PARTY_NOTICES.md for details.
+
+2. Permission
+
+The copyright holder grants everyone a worldwide, royalty-free, nonexclusive
+license to use, copy, modify, translate, publish and redistribute the Software
+for noncommercial purposes, with or without changes, in source or executable
+form. You do not have to publish the source code of your modifications.
+
+A purpose is noncommercial if it is not primarily intended to obtain a
+business advantage or monetary compensation. Managing your own wallet and
+signing transactions involving your own assets in a personal capacity outside
+a business are noncommercial uses.
+
+3. Commercial use
+
+Commercial use requires prior written permission from the copyright holder.
+Examples include selling the Software or modified versions, incorporating it
+into a paid service, and using it in business operations for clients. This
+applies even when the Software is distributed free of charge.
+
+4. Disclaimer and limitation of liability
+
+The Software is provided as is. To the fullest extent permitted by applicable
+law, the copyright holder and contributors disclaim all express and implied
+warranties, including security, accuracy, merchantability, fitness for a
+particular purpose and noninfringement.
+
+To the fullest extent permitted by applicable law, the copyright holder and
+contributors are not liable for damages arising from or related to use,
+inability to use, modification or distribution of the Software, whether in
+contract, tort or otherwise. This includes disclosure or loss of private keys
+or data, mistaken transfers, loss of digital assets, lost profits and other
+direct or indirect damages. Nothing here excludes or limits liability that
+applicable law does not allow to be excluded or limited.
