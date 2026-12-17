@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 cardano-serialization-lib = "17.0.0"
 sha2 = "0.11.1"
+cryptoxide = "0.4.4"
 minicbor = { version = "2.3", features = ["alloc"] }
 
 [lib]

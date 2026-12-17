@@ -6,9 +6,12 @@ use minicbor::{Decoder, Encoder};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+use crate::advanced_signing::{Advanced, bounded};
+use crate::delegation::Certificates;
 use crate::eternl_utxo_cbor::{ParsedEternlUtxo, parse_eternl_utxos};
 use crate::input_utxo_reference::{ReportedUtxoReference, validate_input_utxo_references};
 use crate::raw_multiasset_validator::validate_transaction_outputs;
+use crate::signing_metadata::Metadata;
 use crate::transaction_body_fields::{inspect_body_fields, validate_transaction_inputs};
 
 const HARDENED: u32 = 0x8000_0000;
@@ -38,31 +41,53 @@ impl TransferError {
 struct ReviewedTransfer {
     tx: FixedTransaction,
     inputs: Vec<ParsedEternlUtxo>,
+    collateral: Vec<ParsedEternlUtxo>,
     addresses: Vec<String>,
     network: u8,
     total_input: u64,
     ttl: Option<u64>,
     valid_from: Option<u64>,
+    certificates: Certificates,
+    advanced: Advanced,
+    metadata: Option<Metadata>,
 }
 
-fn check_unsigned_envelope(bytes: &[u8]) -> Result<(), TransferError> {
+fn check_unsigned_envelope(
+    bytes: &[u8],
+) -> Result<(Certificates, Advanced, Option<Metadata>), TransferError> {
     let mut cbor = Decoder::new(bytes);
     let count = cbor.array().map_err(|_| TransferError::Invalid)?;
     if !matches!(count, Some(3 | 4)) {
         return Err(TransferError::Unsupported);
     }
-    cbor.skip().map_err(|_| TransferError::Invalid)?;
-    if cbor.map().map_err(|_| TransferError::Invalid)? != Some(0) {
-        return Err(TransferError::Unsupported);
+    let mut certificates = Certificates::default();
+    let mut advanced = Advanced::default();
+    for _ in 0..cbor.map()?.ok_or(TransferError::Invalid)? {
+        match cbor.u8()? {
+            4 => certificates.parse(&mut cbor)?,
+            5 => certificates.withdraw(&mut cbor)?,
+            9 => advanced.mint(&mut cbor)?,
+            16 => advanced.read_return(&mut cbor)?,
+            k @ (13 | 14 | 18) => advanced.count(k, &mut cbor)?,
+            _ => cbor.skip()?,
+        }
     }
+    advanced.witnesses(&mut cbor)?;
     if count == Some(4) && !cbor.bool().map_err(|_| TransferError::Unsupported)? {
         return Err(TransferError::Unsupported);
     }
-    cbor.null().map_err(|_| TransferError::Unsupported)?;
+    let metadata = if cbor.datatype()? == minicbor::data::Type::Null {
+        cbor.null()?;
+        None
+    } else {
+        let start = cbor.position();
+        cbor.skip()?;
+        Some(Metadata::parse(&bytes[start..cbor.position()])?)
+    };
     if cbor.position() != bytes.len() {
         return Err(TransferError::Invalid);
     }
-    Ok(())
+    Ok((certificates, advanced, metadata))
 }
 
 fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, TransferError> {
@@ -77,18 +102,26 @@ fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, Tran
     let fields = inspect_body_fields(tx_bytes).map_err(|_| TransferError::Invalid)?;
     if !fields
         .iter()
-        .all(|field| matches!(field, 0 | 1 | 2 | 3 | 8 | 15))
+        .all(|field| matches!(field, 0..=5 | 7..=9 | 11 | 13..=18))
     {
         return Err(TransferError::Unsupported);
     }
-    check_unsigned_envelope(tx_bytes)?;
+    bounded(tx_bytes)?;
+    let (certificates, mut advanced, metadata) = check_unsigned_envelope(tx_bytes)?;
 
     let tx = FixedTransaction::from_bytes(tx_bytes.to_vec()).map_err(|_| TransferError::Invalid)?;
-    if !tx.is_valid() || tx.auxiliary_data().is_some() {
+    if !tx.is_valid() {
         return Err(TransferError::Unsupported);
     }
 
     let body = tx.body();
+    if body.auxiliary_data_hash().map(|hash| hash.to_bytes())
+        != metadata.as_ref().map(|m| m.hash.to_vec())
+        || tx.auxiliary_data().is_some() != metadata.is_some()
+        || body.certs().map_or(0, |c| c.len()) != certificates.count
+    {
+        return Err(TransferError::Invalid);
+    }
     let outputs = body.outputs();
     if outputs.len() == 0 || outputs.len() > 100 {
         return Err(TransferError::Unsupported);
@@ -103,11 +136,7 @@ fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, Tran
     for index in 0..outputs.len() {
         let output = outputs.get(index);
         let address = output.address();
-        if address.payment_cred().is_none()
-            || output.data_hash().is_some()
-            || output.plutus_data().is_some()
-            || output.script_ref().is_some()
-        {
+        if address.payment_cred().is_none() || output.script_ref().is_some() {
             return Err(TransferError::Unsupported);
         }
         let output_network = address.network_id().map_err(|_| TransferError::Invalid)?;
@@ -127,7 +156,15 @@ fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, Tran
     let network = network.ok_or(TransferError::Invalid)?;
     let references =
         validate_transaction_inputs(tx_bytes, &tx).map_err(|_| TransferError::Inputs)?;
-    let inputs = parse_eternl_utxos(inputs_bytes).map_err(|_| TransferError::Inputs)?;
+    let inputs = parse_eternl_utxos(advanced.input_bytes(inputs_bytes)?)
+        .map_err(|_| TransferError::Inputs)?;
+    // A wallet may include extra 2201 records for collateral. Never
+    // add them to ordinary spending or accept unrelated signing paths.
+    let (inputs, collateral): (Vec<_>, Vec<_>) = inputs.into_iter().partition(|u| {
+        references
+            .iter()
+            .any(|r| r.tx_id == u.tx_id && r.output_index == u.output_index)
+    });
     let requested_references: Vec<_> = inputs
         .iter()
         .map(|input| ReportedUtxoReference {
@@ -144,10 +181,7 @@ fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, Tran
         let address = Address::from_bech32(&input.address).map_err(|_| TransferError::Inputs)?;
         if input.fingerprint != fingerprint
             || address.network_id().ok() != Some(network)
-            || address
-                .payment_cred()
-                .and_then(|cred| cred.to_keyhash())
-                .is_none()
+            || address.payment_cred().is_none()
             || !matches!(
                 address.kind(),
                 AddressKind::Base | AddressKind::Enterprise | AddressKind::Pointer
@@ -159,7 +193,45 @@ fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, Tran
             .checked_add(input.lovelace)
             .ok_or(TransferError::Inputs)?;
     }
-    if total_input != out_total {
+    advanced.check_collateral(&tx, network, &inputs, &collateral)?;
+    advanced.validate(&tx, network, &inputs, !collateral.is_empty())?;
+    if (certificates.stake.is_some() || certificates.representative.is_some())
+        && inputs
+            .iter()
+            .chain(&collateral)
+            .any(|input| input.keypath.account != inputs[0].keypath.account)
+    {
+        return Err(TransferError::Unsupported);
+    }
+    if certificates.reward_network.is_some_and(|n| n != network) {
+        return Err(TransferError::Inputs);
+    }
+    let mut available = total_input;
+    if let Some(change) = &certificates.stake {
+        out_total = out_total
+            .checked_add(change.deposit.unwrap_or(0))
+            .ok_or(TransferError::Inputs)?;
+        available = available
+            .checked_add(change.withdrawal)
+            .and_then(|v| v.checked_add(change.refund))
+            .ok_or(TransferError::Inputs)?;
+    }
+    if let Some(rep) = &certificates.representative {
+        match rep.kind {
+            16 => {
+                out_total = out_total
+                    .checked_add(rep.amount)
+                    .ok_or(TransferError::Inputs)?
+            }
+            17 => {
+                available = available
+                    .checked_add(rep.amount)
+                    .ok_or(TransferError::Inputs)?
+            }
+            _ => {}
+        }
+    }
+    if available != out_total {
         return Err(TransferError::Inputs);
     }
     let ttl = body.ttl_bignum().map(u64::from);
@@ -170,18 +242,22 @@ fn review(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<ReviewedTransfer, Tran
     Ok(ReviewedTransfer {
         tx,
         inputs,
+        collateral,
         addresses,
         network,
         total_input,
         ttl,
         valid_from,
+        certificates,
+        advanced,
+        metadata,
     })
 }
 
 pub fn review_transfer(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<Vec<u8>, TransferError> {
     let reviewed = review(tx_bytes, inputs_bytes)?;
     let mut cbor = Encoder::new(Vec::new());
-    cbor.array(7)
+    cbor.array(11)
         .unwrap()
         .bytes(&reviewed.tx.transaction_hash().to_bytes())
         .unwrap()
@@ -202,7 +278,56 @@ pub fn review_transfer(tx_bytes: &[u8], inputs_bytes: &[u8]) -> Result<Vec<u8>, 
     for address in &reviewed.addresses {
         cbor.str(address).unwrap();
     }
-    Ok(cbor.into_writer())
+    if let Some(change) = &reviewed.certificates.stake {
+        let input = &reviewed.inputs[0];
+        change.encode(
+            &mut cbor,
+            reviewed.network,
+            input.keypath.account,
+            input.fingerprint,
+        )?;
+    } else {
+        cbor.null().unwrap();
+    }
+    if let Some(data) = reviewed.metadata {
+        cbor.array(2)
+            .unwrap()
+            .bytes(&data.hash)
+            .unwrap()
+            .array(data.labels.len() as u64)
+            .unwrap();
+        for (label, value) in data.labels {
+            // Keep original Unicode sequences independent of the UR decoder's NFC rule.
+            cbor.array(2)
+                .unwrap()
+                .u64(label)
+                .unwrap()
+                .bytes(value.as_bytes())
+                .unwrap();
+        }
+    } else {
+        cbor.null().unwrap();
+    }
+    if let Some(rep) = &reviewed.certificates.representative {
+        let input = &reviewed.inputs[0];
+        rep.encode(&mut cbor, input.keypath.account, input.fingerprint)?;
+    } else {
+        cbor.null().unwrap();
+    }
+    cbor.array(reviewed.advanced.rows.len() as u64).unwrap();
+    for (kind, value) in reviewed.advanced.rows {
+        cbor.array(2)
+            .unwrap()
+            .str(kind)
+            .unwrap()
+            .str(&value)
+            .unwrap();
+    }
+    let report = cbor.into_writer();
+    if report.len() > MAX_CBOR {
+        return Err(TransferError::Unsupported);
+    }
+    Ok(report)
 }
 
 pub fn sign_transfer(
@@ -229,9 +354,19 @@ pub fn sign_transfer(
     let mut witnesses = Vkeywitnesses::new();
     let mut used = BTreeSet::new();
 
-    for input in reviewed.inputs {
+    for input in reviewed.inputs.iter().chain(&reviewed.collateral) {
         if input.fingerprint != fingerprint {
             return Err(TransferError::WrongKey);
+        }
+        // Only validated Plutus spending inputs have script credentials.
+        // Their QR key path never causes a signature.
+        if Address::from_bech32(&input.address)
+            .ok()
+            .and_then(|a| a.payment_cred())
+            .and_then(|c| c.to_scripthash())
+            .is_some()
+        {
+            continue;
         }
         let path = input.keypath;
         let key = master
@@ -254,6 +389,52 @@ pub fn sign_transfer(
             }
             witnesses.add(&witness);
         }
+    }
+    // Hints cannot select extra keys. Require the exact body credential.
+    for (role, expected) in [
+        (2, reviewed.certificates.stake.as_ref().map(|s| &s.stake)),
+        (
+            3,
+            reviewed
+                .certificates
+                .representative
+                .as_ref()
+                .map(|r| &r.key),
+        ),
+    ] {
+        let Some(expected) = expected else {
+            continue;
+        };
+        let key = master
+            .derive(reviewed.inputs[0].keypath.account + HARDENED)
+            .derive(role)
+            .derive(0)
+            .to_raw_key();
+        let public = key.to_public();
+        if &public.hash() != expected {
+            return Err(TransferError::WrongKey);
+        }
+        let witness = make_vkey_witness(&hash, &key);
+        if !public.verify(approved_hash, &witness.signature()) {
+            return Err(TransferError::WrongKey);
+        }
+        witnesses.add(&witness);
+    }
+    for (ix, expected) in &reviewed.advanced.policy_keys {
+        let key = root
+            .derive(1855 + HARDENED)
+            .derive(1815 + HARDENED)
+            .derive(ix + HARDENED)
+            .to_raw_key();
+        let public = key.to_public();
+        if &public.hash().to_bytes() != expected {
+            return Err(TransferError::WrongKey);
+        }
+        let witness = make_vkey_witness(&hash, &key);
+        if !public.verify(approved_hash, &witness.signature()) {
+            return Err(TransferError::WrongKey);
+        }
+        witnesses.add(&witness);
     }
     let mut witness_set = TransactionWitnessSet::new();
     witness_set.set_vkeys(&witnesses);

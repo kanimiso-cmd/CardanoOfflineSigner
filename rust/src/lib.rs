@@ -1,3 +1,6 @@
+mod advanced_signing;
+mod delegation;
+mod signing_metadata;
 pub mod transfer_signing;
 pub mod address_ownership;
 pub mod cip19_address;

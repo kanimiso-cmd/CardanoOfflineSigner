@@ -136,11 +136,14 @@ fn parse_array_output(decoder: &mut Decoder<'_>) -> Result<RawOutput, &'static s
     let address = parse_address(decoder)?;
     let (lovelace, assets) = parse_amount(decoder)?;
 
-    // STEP 15-F-2-26-7
-    // Datum Hash付きの従来形式Outputは、
-    // 正式な解析・表示に対応するまで拒否する。
-    if output_len == 3 {
-        return Err("Unsupported legacy datum hash");
+    if output_len == 3
+        && decoder
+            .bytes()
+            .map_err(|_| "Invalid legacy datum hash")?
+            .len()
+            != 32
+    {
+        return Err("Invalid legacy datum hash");
     }
 
     Ok(RawOutput {
@@ -178,10 +181,21 @@ fn parse_map_output(decoder: &mut Decoder<'_>) -> Result<RawOutput, &'static str
             1 => {
                 amount = Some(parse_amount(decoder)?);
             }
-            2 | 3 => {
-                // Datum / Script Referenceは現段階では未対応
-                return Err("Unsupported output feature");
+            2 => {
+                let invalid = "Invalid datum";
+                if decoder.array().map_err(|_| invalid)? != Some(2) {
+                    return Err(invalid);
+                }
+                match decoder.u8().map_err(|_| invalid)? {
+                    0 if decoder.bytes().map_err(|_| invalid)?.len() == 32 => {}
+                    1 if decoder.tag().map_err(|_| invalid)?.as_u64() == 24 => {
+                        let data = decoder.bytes().map_err(|_| invalid)?;
+                        crate::advanced_signing::bounded(data).map_err(|_| invalid)?;
+                    }
+                    _ => return Err(invalid),
+                }
             }
+            3 => return Err("Unsupported output feature"),
             _ => {
                 return Err("Unknown output field");
             }
@@ -199,7 +213,7 @@ fn parse_map_output(decoder: &mut Decoder<'_>) -> Result<RawOutput, &'static str
 }
 
 // Output形式を判定
-fn parse_output(decoder: &mut Decoder<'_>) -> Result<RawOutput, &'static str> {
+pub(crate) fn parse_output(decoder: &mut Decoder<'_>) -> Result<RawOutput, &'static str> {
     let data_type = decoder.datatype().map_err(|_| "Invalid output type")?;
 
     match data_type {

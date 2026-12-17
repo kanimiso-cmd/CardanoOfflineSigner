@@ -10,6 +10,18 @@ struct TransactionSigningControls: View {
         NavigationStack {
             Form { controls }
                 .appPasswordKeypad($input)
+                .task(id: session.pending?.request.reviewID) {
+                    guard let deadline = session.pending?.request.expiresAt else { return }
+                    while !Task.isCancelled && session.selectingKey {
+                        if session.returnIfExpired() {
+                            input.clear()
+                            authentication.cancelFaceID()
+                            return
+                        }
+                        let delay = min(5, max(0.05, deadline.timeIntervalSinceNow))
+                        do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                    }
+                }
                 .navigationTitle(appText("署名する鍵の選択と承認", "Select a key and approve"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

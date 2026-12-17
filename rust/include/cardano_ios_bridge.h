@@ -96,8 +96,12 @@ extern "C" {
 #endif
 
 /*
- * Transfer signing. Inputs are raw transaction CBOR and the CBOR array of
- * tagged Eternl UTXOs. Signing additionally requires a 96-byte Cardano root
+ * Transaction signing. Inputs are raw transaction CBOR and the CBOR array of tagged Eternl UTXOs,
+ * optionally wrapped as {1: UTXO array bytes, 2: [[policy index, key hash, source or null], ...]}.
+ * Review returns a 11-item CBOR array: hash, network, reported total,
+ * input count, expiry, start, output addresses, stake changes or null, metadata or null,
+ * DRep certificate or null, and advanced review rows.
+ * Signing additionally requires a 96-byte Cardano root
  * and the 32-byte hash approved by the user. Output must not overlap inputs.
  * Returns written bytes (>0), or -1 malformed, -2 unsupported, -3 input
  * mismatch, -4 wrong signer, -5 changed hash, -6 internal/output error.

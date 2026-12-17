@@ -41,6 +41,7 @@ SOFTWARE.
 | [URKit](https://github.com/BlockchainCommons/URKit/blob/c0a447560768e2552cf85a586dea8cfc26162891/LICENSE.md) | 15.1.0 | BSD-2-Clause-Patent |
 | [cardano-serialization-lib](https://crates.io/crates/cardano-serialization-lib/17.0.0) | 17.0.0 | MIT |
 | [sha2](https://crates.io/crates/sha2/0.11.1) | 0.11.1 | MIT または Apache-2.0 |
+| [cryptoxide](https://crates.io/crates/cryptoxide/0.4.4) | 0.4.4 | MIT または Apache-2.0 |
 | [minicbor](https://crates.io/crates/minicbor/2.3.1) | 2.3.1 | BlueOak-1.0.0 |
 
 ### ビルド済みアプリやライブラリを配布する場合

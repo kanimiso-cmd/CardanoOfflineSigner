@@ -17,13 +17,15 @@ final class TransactionSigningSession: ObservableObject {
     @Published private(set) var waitingForFaceID = false
     @Published private(set) var approvedKeyID: UUID?
     private var operation = UUID()
+    private let now: () -> Date
     private let openVault: () throws -> PrivateKeyVault
 
     convenience init() {
         self.init(openVault: { try PrivateKeyVault.live() })
     }
 
-    init(openVault: @escaping () throws -> PrivateKeyVault) {
+    init(openVault: @escaping () throws -> PrivateKeyVault, now: @escaping () -> Date = { .now }) {
+        self.now = now
         self.openVault = openVault
     }
 
@@ -40,8 +42,16 @@ final class TransactionSigningSession: ObservableObject {
         }
     }
 
+    // Check at each authorization boundary, even when Face ID suspended the view.
+    @discardableResult
+    func returnIfExpired() -> Bool {
+        guard response == nil, let pending, pending.request.isExpired(at: now()) else { return false }
+        backToReview()
+        return true
+    }
+
     func startApproval() {
-        guard let pending, !selectingKey, response == nil else { return }
+        guard let pending, !selectingKey, response == nil, !returnIfExpired() else { return }
         selectingKey = true
         keyID = pending.keys.count == 1 ? pending.keys.first?.id : nil
     }
@@ -56,28 +66,30 @@ final class TransactionSigningSession: ObservableObject {
     }
 
     func approvePassword(_ value: String, authentication: StartupAuthentication) {
-        guard selectingKey, response == nil, !keepDuringFaceID, let keyID,
+        guard selectingKey, response == nil, !keepDuringFaceID, !returnIfExpired(), let keyID,
               pending?.keys.contains(where: { $0.id == keyID }) == true else { return }
         apply(authentication.authorizeWithAppPassword(value), keyID: keyID)
     }
 
     func approveFaceID(authentication: StartupAuthentication) async {
-        guard selectingKey, response == nil, !keepDuringFaceID, let keyID,
+        guard selectingKey, response == nil, !keepDuringFaceID, !returnIfExpired(), let keyID,
               pending?.keys.contains(where: { $0.id == keyID }) == true else { return }
         let attempt = operation
         waitingForFaceID = true
         errorMessage = nil
         let authorization = await authentication.authorizeSigningWithFaceID()
-        guard operation == attempt else { return }
+        guard operation == attempt, !returnIfExpired() else { return }
         apply(authorization, keyID: keyID)
         waitingForFaceID = false
     }
 
     func finishApproved() {
-        guard selectingKey, response == nil, let pending, let approvedKeyID, approvedKeyID == keyID else { return }
+        guard selectingKey, response == nil, !returnIfExpired(), let pending, let approvedKeyID, approvedKeyID == keyID else { return }
         self.approvedKeyID = nil
         do {
             response = try pending.request.signatureUR(vault: openVault(), keyID: approvedKeyID)
+        } catch CardanoSigningRequest.Failure.expired {
+            backToReview()
         } catch let failure as CardanoSigningRequest.Failure {
             errorMessage = failure.message
         } catch {

@@ -61,6 +61,7 @@ name = "cardano-ios-bridge"
 version = "0.1.0"
 dependencies = [
  "cardano-serialization-lib",
+ "cryptoxide 0.4.4",
  "minicbor",
  "sha2 0.11.1",
 ]
