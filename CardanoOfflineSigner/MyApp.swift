@@ -88,7 +88,8 @@ import SwiftUI
         } else if let response = signing.response {
             ScrollView {
                 AnimatedURView(
-                    ur: response, title: appText("署名済みQR", "Signed transaction"),
+                    ur: response, title: signing.pending?.request.isPartial == true
+                        ? appText("部分署名QR", "Partial signature QR") : appText("署名済みQR", "Signed transaction"),
                     scanInstruction: appText("ウォレットアプリでこのQRコードを読み取ってください。", "Scan this QR code with your wallet app."),
                     closeLabel: appText("完了", "Done"), onClose: signing.cancel
                 )
@@ -106,7 +107,14 @@ import SwiftUI
                 TransactionReviewView(
                     review: pending.request.review, signing: pending.request, onCancel: cancelSigning
                 ) {
-                    Button(appText("署名する", "Sign"), action: signing.startApproval)
+                    if pending.request.isPartial {
+                        PartialApprovalButton(request: pending.request) {
+                            signing.startApproval(partialConsent: pending.request.reviewID)
+                        }
+                        .id(pending.request.reviewID)
+                    } else {
+                        Button(appText("署名する", "Sign")) { signing.startApproval() }
+                    }
                 }
             }
         } else {

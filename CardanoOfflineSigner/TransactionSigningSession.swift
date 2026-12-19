@@ -17,6 +17,7 @@ final class TransactionSigningSession: ObservableObject {
     @Published private(set) var waitingForFaceID = false
     @Published private(set) var approvedKeyID: UUID?
     private var operation = UUID()
+    private var partialConsent: UUID?
     private let now: () -> Date
     private let openVault: () throws -> PrivateKeyVault
 
@@ -50,14 +51,21 @@ final class TransactionSigningSession: ObservableObject {
         return true
     }
 
-    func startApproval() {
+    func startApproval(partialConsent: UUID? = nil) {
         guard let pending, !selectingKey, response == nil, !returnIfExpired() else { return }
+        guard pending.request.modeIsCurrent else {
+            errorMessage = CardanoSigningRequest.Failure.modeChanged.message
+            return
+        }
+        guard partialConsent == (pending.request.isPartial ? pending.request.reviewID : nil) else { return }
+        self.partialConsent = partialConsent
         selectingKey = true
         keyID = pending.keys.count == 1 ? pending.keys.first?.id : nil
     }
 
     func backToReview() {
         operation = UUID()
+        partialConsent = nil
         selectingKey = false
         keyID = nil
         approvedKeyID = nil
@@ -87,7 +95,7 @@ final class TransactionSigningSession: ObservableObject {
         guard selectingKey, response == nil, !returnIfExpired(), let pending, let approvedKeyID, approvedKeyID == keyID else { return }
         self.approvedKeyID = nil
         do {
-            response = try pending.request.signatureUR(vault: openVault(), keyID: approvedKeyID)
+            response = try pending.request.signatureUR(vault: openVault(), keyID: approvedKeyID, partialConsent: partialConsent)
         } catch CardanoSigningRequest.Failure.expired {
             backToReview()
         } catch let failure as CardanoSigningRequest.Failure {

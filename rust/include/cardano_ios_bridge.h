@@ -98,19 +98,43 @@ extern "C" {
 /*
  * Transaction signing. Inputs are raw transaction CBOR and the CBOR array of tagged Eternl UTXOs,
  * optionally wrapped as {1: UTXO array bytes, 2: [[policy index, key hash, source or null], ...]}.
- * Review returns a 11-item CBOR array: hash, network, reported total,
+ * mode: 0 = Safe (default), 1 = Normal. Both require complete spending records.
+ * 0x81 = Normal with missing spending records, only for a nonempty proper subset.
+ * Review reports the known subtotal and count, plus one unknownInput row per omission.
+ * Signing with 0x81 requires explicit risk acceptance for this specific review.
+ * A signature authorizes the entire body. All other mode values are rejected.
+ * Review returns a 12-item CBOR array: hash, network, reported total,
  * input count, expiry, start, output addresses, stake changes or null, metadata or null,
- * DRep certificate or null, and advanced review rows.
+ * DRep certificate or null, advanced review rows, and DRep voter key or null.
  * Signing additionally requires a 96-byte Cardano root
  * and the 32-byte hash approved by the user. Output must not overlap inputs.
- * Returns written bytes (>0), or -1 malformed, -2 unsupported, -3 input
- * mismatch, -4 wrong signer, -5 changed hash, -6 internal/output error.
+ * Returns written bytes (>0), or -1 malformed, -2 unsupported, -3 ADA balance
+ * mismatch, -4 wrong signer, -5 changed hash, -6 internal/output error, -7 restricted by Safe Mode,
+ * -8 invalid existing key signature, -9 unsupported redeemer purpose, -10 script/witness mismatch,
+ * -11 output datum or integrity mismatch, -12 unsupported collateral, -13 unsupported withdrawal,
+ * -14 missing script data or hash, -15 unsupported native script,
+ * -18 nonzero script withdrawal, -19 missing or mismatched withdrawal redeemer,
+ * -20 zero key withdrawal, -21 unsupported bootstrap witness, -22 duplicate signer,
+ * -23 no new signature, -24 zero signature placeholder,
+ * -25 transaction inputs, -26 QR UTXO format, -27 missing spending records,
+ * -28 duplicate UTXO, -29 unrelated UTXO, -30 network, -31 key fingerprint,
+ * -32 input address, -33 collateral balance, -34 partial collateral records,
+ * -35 collateral key, -36 UTXO amount, -37 payment path, -38 amount overflow,
+ * -39 conflicting reference input, -40 invalid spend pointer, -41 mint redeemer,
+ * -42 missing spend redeemer, -43 excess Plutus scripts.
+ * In partial reviews an unknownSpend row identifies a spend redeemer by
+ * body index and transaction reference. Its script hash is unverified.
+ * On -27 only, review writes required and matched counts (two uint16 LE)
+ * if capacity >= 4. This is not a review or signature result.
+ * Normal mode verifies supplied VKey witnesses and returns only newly generated ones.
  */
-int32_t cardano_ffi_review_transfer(
+int32_t cardano_ffi_review_transfer_in_mode(
+    uint8_t mode,
     const uint8_t *tx, size_t tx_len, const uint8_t *inputs, size_t inputs_len,
     uint8_t *output, size_t capacity
 );
-int32_t cardano_ffi_sign_transfer(
+int32_t cardano_ffi_sign_transfer_in_mode(
+    uint8_t mode,
     const uint8_t *tx, size_t tx_len, const uint8_t *inputs, size_t inputs_len,
     const uint8_t *root, size_t root_len, const uint8_t *approved_hash, size_t hash_len,
     uint8_t *output, size_t capacity

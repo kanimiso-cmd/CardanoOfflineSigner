@@ -25,6 +25,23 @@ pub struct ParsedEternlUtxo {
 }
 
 pub fn parse_eternl_utxos(cbor: &[u8]) -> Result<Vec<ParsedEternlUtxo>, &'static str> {
+    decode_utxos(cbor, &mut UtxoField::Record)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum UtxoField {
+    Record,
+    Path,
+    Amount,
+    Address,
+}
+
+pub(crate) fn signing_utxos(cbor: &[u8]) -> Result<Vec<ParsedEternlUtxo>, UtxoField> {
+    let mut field = UtxoField::Record;
+    decode_utxos(cbor, &mut field).map_err(|_| field)
+}
+
+fn decode_utxos(cbor: &[u8], field: &mut UtxoField) -> Result<Vec<ParsedEternlUtxo>, &'static str> {
     let mut decoder = Decoder::new(cbor);
 
     let count = decoder
@@ -65,6 +82,12 @@ pub fn parse_eternl_utxos(cbor: &[u8]) -> Result<Vec<ParsedEternlUtxo>, &'static
         for _ in 0..field_count {
             let key = decoder.u32().map_err(|_| "Invalid UTXO field key")?;
 
+            *field = match key {
+                3 => UtxoField::Amount,
+                4 => UtxoField::Path,
+                5 => UtxoField::Address,
+                _ => UtxoField::Record,
+            };
             match key {
                 1 => {
                     if tx_id.is_some() {
@@ -114,12 +137,13 @@ pub fn parse_eternl_utxos(cbor: &[u8]) -> Result<Vec<ParsedEternlUtxo>, &'static
                         .map_err(|_| "Invalid Keypath map")?
                         .ok_or("Indefinite Keypath map unsupported")?;
 
-                    if path_fields != 2 {
+                    if !matches!(path_fields, 2 | 3) {
                         return Err("Invalid Keypath field count");
                     }
 
                     let mut found_components = false;
                     let mut found_fingerprint = false;
+                    let mut found_depth = false;
 
                     for _ in 0..path_fields {
                         let path_key = decoder.u32().map_err(|_| "Invalid Keypath field")?;
@@ -187,9 +211,19 @@ pub fn parse_eternl_utxos(cbor: &[u8]) -> Result<Vec<ParsedEternlUtxo>, &'static
 
                                 found_fingerprint = true;
 
-                                fingerprint = Some(decoder.u32().map_err(|_| "Invalid fingerprint")?);
+                                fingerprint =
+                                    Some(decoder.u32().map_err(|_| "Invalid fingerprint")?);
                             }
 
+                            3 => {
+                                // The path above contains exactly five derivation steps.
+                                if found_depth
+                                    || decoder.u8().map_err(|_| "Invalid Keypath depth")? != 5
+                                {
+                                    return Err("Invalid Keypath depth");
+                                }
+                                found_depth = true;
+                            }
                             _ => return Err("Unknown Keypath field"),
                         }
                     }
@@ -217,6 +251,7 @@ pub fn parse_eternl_utxos(cbor: &[u8]) -> Result<Vec<ParsedEternlUtxo>, &'static
 
                 _ => return Err("Unsupported UTXO field"),
             }
+            *field = UtxoField::Record;
         }
 
         result.push(ParsedEternlUtxo {

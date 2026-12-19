@@ -1,6 +1,7 @@
 use crate::transfer_signing::TransferError::{self, Invalid, Unsupported};
 use cardano_serialization_lib::{Credential, DRep, Ed25519KeyHash, RewardAddress, ScriptHash};
 use minicbor::{Decoder, Encoder, data::Type};
+use std::collections::BTreeSet;
 
 pub(crate) struct Delegation {
     pub stake: Ed25519KeyHash,
@@ -39,7 +40,8 @@ pub(crate) struct Certificates {
     pub count: usize,
     pub stake: Option<Delegation>,
     pub representative: Option<Representative>,
-    pub reward_network: Option<u8>,
+    reward_network: Option<u8>,
+    pub reward_scripts: BTreeSet<Vec<u8>>,
 }
 
 pub(crate) struct Representative {
@@ -83,6 +85,20 @@ impl Representative {
 }
 
 impl Certificates {
+    pub fn allowed_in_safe_mode(&self) -> bool {
+        if self.representative.is_some() || !self.reward_scripts.is_empty() {
+            return false;
+        }
+        let Some(stake) = &self.stake else {
+            return self.count == 0 && self.reward_network.is_none();
+        };
+        // A withdrawal must not make a standalone stake registration eligible.
+        stake.pool.is_some()
+            || stake.vote.is_some()
+            || stake.refund > 0
+            || (stake.withdrawal > 0 && stake.deposit.is_none())
+    }
+
     fn stake_key(&mut self, key: Ed25519KeyHash) -> Result<&mut Delegation, TransferError> {
         if self.stake.as_ref().is_some_and(|s| s.stake != key) {
             return Err(Unsupported);
@@ -99,19 +115,84 @@ impl Certificates {
     }
 
     pub fn withdraw(&mut self, d: &mut Decoder<'_>) -> Result<(), TransferError> {
-        if d.map()? != Some(1) {
-            return Err(Unsupported);
+        let size = d.map()?;
+        let mut count = 0;
+        while size != Some(count) {
+            if size.is_none() && d.datatype()? == Type::Break {
+                d.skip()?;
+                break;
+            }
+            if count >= 256 {
+                return Err(TransferError::Withdrawal);
+            }
+            count += 1;
+            let addr = d.bytes()?;
+            if addr.len() != 29 || !matches!(addr[0], 0xe0 | 0xe1 | 0xf0 | 0xf1) {
+                return Err(TransferError::Withdrawal);
+            }
+            let network = addr[0] & 15;
+            if self.reward_network.is_some_and(|n| n != network) {
+                return Err(TransferError::Network);
+            }
+            self.reward_network = Some(network);
+            let amount = d.u64()?;
+            let hash = addr[1..].to_vec();
+            if addr[0] & 0x10 != 0 {
+                // A withdraw-zero validator never selects a stake signing key.
+                if amount != 0 {
+                    return Err(TransferError::ScriptRewardAmount);
+                }
+                if !self.reward_scripts.insert(hash) {
+                    return Err(Invalid);
+                }
+            } else {
+                if amount == 0 {
+                    return Err(TransferError::EmptyKeyReward);
+                }
+                if self.stake.as_ref().is_some_and(|s| s.withdrawal != 0) {
+                    return Err(TransferError::Withdrawal);
+                }
+                self.stake_key(Ed25519KeyHash::from_bytes(hash).map_err(|_| Invalid)?)?
+                    .withdrawal = amount;
+            }
         }
-        let addr = d.bytes()?;
-        if addr.len() != 29 || !matches!(addr[0], 0xe0 | 0xe1) {
-            return Err(Unsupported);
+        if count == 0 {
+            return Err(TransferError::Withdrawal);
         }
-        self.reward_network = Some(addr[0] & 15);
-        let stake =
-            self.stake_key(Ed25519KeyHash::from_bytes(addr[1..].to_vec()).map_err(|_| Invalid)?)?;
-        stake.withdrawal = d.u64()?;
-        if stake.withdrawal == 0 {
-            return Err(Unsupported);
+        Ok(())
+    }
+
+    pub fn check_withdrawals(
+        &self,
+        body: &cardano_serialization_lib::TransactionBody,
+        network: u8,
+    ) -> Result<(), TransferError> {
+        if self.reward_network.is_some_and(|n| n != network) {
+            return Err(TransferError::Network);
+        }
+        let key = self.stake.as_ref().filter(|s| s.withdrawal > 0);
+        let expected = self.reward_scripts.len() + usize::from(key.is_some());
+        let Some(rewards) = body.withdrawals() else {
+            return if expected == 0 { Ok(()) } else { Err(Invalid) };
+        };
+        if rewards.len() != expected || expected == 0 {
+            return Err(Invalid);
+        }
+        let amount = |cred: Credential| {
+            rewards
+                .get(&RewardAddress::new(network, &cred))
+                .map(u64::from)
+        };
+        if let Some(stake) = key {
+            if amount(Credential::from_keyhash(&stake.stake)) != Some(stake.withdrawal) {
+                return Err(Invalid);
+            }
+        }
+        for hash in &self.reward_scripts {
+            let script = ScriptHash::from_bytes(hash.clone()).map_err(|_| Invalid)?;
+            if amount(Credential::from_scripthash(&script)) != Some(0) {
+                return Err(Invalid);
+            }
         }
         Ok(())
     }

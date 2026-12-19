@@ -9,6 +9,7 @@ struct SignerSettingsView: View {
     }
     @State private var transfer: Transfer?
     @State private var readFailed = false
+    @AppStorage(SigningMode.preference) private var mode = SigningMode.safe
 
     var body: some View {
         NavigationStack {
@@ -37,6 +38,31 @@ struct SignerSettingsView: View {
                     .tint(.blue)
                     if readFailed { Text(appText("秘密鍵の一覧を読み込めませんでした。", "Could not load the list of private keys.")).foregroundStyle(.red) }
                 }
+                Section {
+                    if mode == .safe {
+                        NavigationLink {
+                            DisableSafeModeView(mode: $mode)
+                        } label: {
+                            Label(appText("セーフモードを解除する", "Turn off Safe Mode"), systemImage: "shield.slash")
+                                .foregroundStyle(.blue)
+                        }
+                    } else {
+                        Button(appText("セーフモードに戻す", "Turn on Safe Mode"), systemImage: "checkmark.shield") {
+                            mode = .safe
+                        }
+                        .tint(.blue)
+                    }
+                } header: {
+                    Text(mode.title).textCase(nil)
+                } footer: {
+                    if mode == .safe {
+                        Text(appText("ADA・CNTの送信、ステーキング委任、DRep委任、報酬引き出し、ステーク登録解除に限り署名できます。",
+                                     "Only ADA and CNT transfers, stake pool delegation, DRep delegation, reward withdrawals and stake key deregistration are allowed."))
+                    } else {
+                        Text(appText("スマートコントラクトなどを含む取引にも署名できます。",
+                                     "You can also sign transactions involving smart contracts and other operations."))
+                    }
+                }
             }
             .navigationTitle(appText("設定", "Settings"))
             .toolbar {
@@ -50,6 +76,47 @@ struct SignerSettingsView: View {
                 }
             }
         }
+    }
+}
+
+struct DisableSafeModeView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var mode: SigningMode
+    @State private var acknowledged = false
+
+    var body: some View {
+        Form {
+            Section {
+                Label(appText("署名できる取引が増えます", "More transactions can be signed"),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                Text(appText("通常モードでは、メタデータ付き送金、CNTの発行・焼却、スマートコントラクトなどにも署名できます。",
+                             "Normal Mode also allows transfers with metadata, CNT minting and burning, and smart contracts."))
+            }
+            Section(appText("署名前に確認すること", "Before you sign")) {
+                Text(appText("スマートコントラクトの実行結果はオフラインでは確認できません。意図しない相手に資産を送ったり、実行に失敗して担保を失ったりするおそれがあります。",
+                             "Smart contract execution cannot be verified offline. Assets may go to an unintended recipient, or a failed script may consume collateral."))
+                Text(appText("入力明細が一部ない取引は、リスクを確認すると部分署名できます。支出総額が分からず、想定外の資産を失うおそれがあります。",
+                             "Partial signing is available after a separate risk confirmation when some input details are missing. Total spending is unknown and you could lose additional assets."))
+                Text(appText("すべての送金先、金額、トークンの増減、担保とその返却先を確認してください。内容が分からない取引には署名しないでください。",
+                             "Check every recipient, amount, token change, collateral input and return address. Do not sign a transaction you do not understand."))
+            }
+            Section {
+                Toggle(appText("リスクを理解しました", "I understand the risks"), isOn: $acknowledged)
+                Button(appText("セーフモードを解除する", "Turn off Safe Mode"), role: .destructive) {
+                    guard acknowledged else { return }
+                    mode = .normal
+                    dismiss()
+                }
+                .disabled(!acknowledged)
+            } footer: {
+                Text(appText("通常モードはアプリの再起動後も続きます。設定からいつでもセーフモードに戻せます。",
+                             "Normal Mode stays on after restarting the app. You can turn Safe Mode back on in Settings."))
+            }
+        }
+        .navigationTitle(appText("セーフモードの解除", "Turn off Safe Mode"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

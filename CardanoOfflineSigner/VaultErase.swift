@@ -1,3 +1,5 @@
+import Foundation
+
 struct VaultErase {
     let password: AppPassword
     let eraseKeys: () throws -> Void
@@ -8,6 +10,7 @@ struct VaultErase {
             password: AppPassword(store: KeychainAppPasswordStore(), eraseOnLimit: true),
             eraseKeys: { try PrivateKeyVault.liveKeyStore.deleteAll() },
             eraseRecords: {
+                UserDefaults.standard.removeObject(forKey: SigningMode.preference)
                 try PrivateKeyVault.live().deleteAllRecords()
                 try AddressMemoStore.live().erase()
             }

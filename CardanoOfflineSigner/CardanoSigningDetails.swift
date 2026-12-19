@@ -145,9 +145,11 @@ extension CardanoSigningRequest {
 
     struct Detail {
         enum Kind: String {
-            case mint, burn, scriptOutput, scriptInput, datumHash, inlineDatum, required
-            case native, nativeKey, policyKey, plutus, datum, spend, policy, integrity
-            case collateralOnly, collateralKey, collateralSum
+            case drepVoter, otherVoter, voteYes, voteNo, voteAbstain, governanceAnchor
+            case proposal, proposalDeposit, proposalReturn, treasury, donation
+            case mint, burn, scriptReference, scriptOutput, scriptInput, datumHash, inlineDatum, required, existingKey
+            case native, nativeKey, policyKey, plutus, datum, spend, unknownSpend, policy, rewardScript, integrity
+            case collateralOnly, collateralKey, collateralSum, unknownInput
             case loss, collateral, reference, returnAddress, returnAmount, returnToken
         }
         let kind: Kind
@@ -158,7 +160,7 @@ extension CardanoSigningRequest {
                   case let .text(code) = row[0], let kind = Kind(rawValue: code),
                   case let .text(value) = row[1] else { throw Failure.malformed }
             self.kind = kind
-            if kind == .loss || kind == .returnAmount || kind == .collateralSum {
+            if [.loss, .returnAmount, .collateralSum, .proposalDeposit, .treasury, .donation].contains(kind) {
                 guard let number = UInt64(value) else { throw Failure.malformed }
                 self.value = "\(CardanoTransactionReview.formatADA(number)) ADA"
             } else {

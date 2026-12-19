@@ -6,11 +6,17 @@ struct ContentView: View {
 
     private enum VaultState { case loading, empty, ready, unavailable }
     @State private var vaultState = VaultState.loading
+    @AppStorage(SigningMode.preference) private var mode = SigningMode.safe
     @State private var showingSettings = false
     @State private var showingScanner = false
     @State private var showingPrivateKeyVault = false
     @State private var scanProgress = 0.0
-    @State private var scanError: String?
+    private enum ScanError {
+        case safeMode
+        case failed(String)
+    }
+
+    @State private var scanError: ScanError?
     @State private var showingScanError = false
     @State private var pendingSigningRequest: CardanoSigningRequest?
     #if DEBUG && LOCAL_DEVELOPER_TESTS
@@ -46,22 +52,29 @@ struct ContentView: View {
     private var home: some View {
         NavigationStack {
             List {
-                Button {
-                    scanProgress = 0
-                    scanError = nil
-                    pendingSigningRequest = nil
-                    showingScanner = true
-                } label: {
-                    Label(appText("トランザクションに署名する", "Sign a transaction"), systemImage: "camera.viewfinder")
-                }
-
-                Button {
-                    showingPrivateKeyVault = true
-                } label: {
-                    Label(appText("ウォレット（秘密鍵）管理", "Manage wallets and keys"), systemImage: "key")
+                Section {
+                    Button {
+                        scanProgress = 0
+                        scanError = nil
+                        pendingSigningRequest = nil
+                        showingScanner = true
+                    } label: {
+                        Label(appText("トランザクションに署名する", "Sign a transaction"), systemImage: "camera.viewfinder")
+                    }
+                    Button {
+                        showingPrivateKeyVault = true
+                    } label: {
+                        Label(appText("ウォレット（秘密鍵）管理", "Manage wallets and keys"), systemImage: "key")
+                    }
+                } header: {
+                    Label(mode.title, systemImage: mode == .safe ? "checkmark.shield" : "shield.slash")
+                        .foregroundStyle(mode == .safe ? Color.secondary : .orange)
+                        .textCase(nil)
                 }
                 Section {
                     Text(appText("iPhoneのパスコードをオフにしないでください。保管済みの秘密鍵を読み出せなくなります。", "Keep your iPhone passcode enabled. If you turn it off, saved private keys will become inaccessible."))
+                        .foregroundStyle(.secondary)
+                    Text(appText("オフラインでは時計がずれることがあります。定期的に「設定」→「一般」→「日付と時刻」で時刻を確認し、ずれていたら手動で合わせてください。", "The clock can drift offline. Regularly check Settings → General → Date & Time and correct the time manually if needed."))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -99,14 +112,14 @@ struct ContentView: View {
                         do {
                             pendingSigningRequest = try CardanoSigningRequest(ur: ur)
                         } catch let failure as CardanoSigningRequest.Failure {
-                            scanError = failure.message
+                            scanError = failure == .safeMode ? .safeMode : .failed(failure.message)
                         } catch {
-                            scanError = appText("署名要求を読み込めませんでした。", "Could not read the signing request.")
+                            scanError = .failed(appText("署名要求を読み込めませんでした。", "Could not read the signing request."))
                         }
                         showingScanner = false
                     },
                     onError: { message in
-                        scanError = message
+                        scanError = .failed(message)
                         showingScanner = false
                     },
                     onProgress: { scanProgress = $0 }
@@ -130,11 +143,24 @@ struct ContentView: View {
                 }
             }
         }
-        .alert(appText("読み取りエラー", "Scan failed"), isPresented: $showingScanError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(scanError ?? "")
+        .alert(scanErrorTitle, isPresented: $showingScanError, presenting: scanError) { error in
+            if case .safeMode = error {
+                Button(appText("設定を開く", "Open Settings")) { showingSettings = true }
+                Button(appText("閉じる", "Close"), role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { error in
+            switch error {
+            case .safeMode: Text(CardanoSigningRequest.Failure.safeMode.message)
+            case .failed(let message): Text(message)
+            }
         }
+    }
+
+    private var scanErrorTitle: String {
+        if case .safeMode = scanError { return SigningMode.safe.title }
+        return appText("読み取りエラー", "Scan failed")
     }
 
     private func finishScan() {

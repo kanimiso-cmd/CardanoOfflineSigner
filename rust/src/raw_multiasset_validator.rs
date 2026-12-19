@@ -195,7 +195,20 @@ fn parse_map_output(decoder: &mut Decoder<'_>) -> Result<RawOutput, &'static str
                     _ => return Err(invalid),
                 }
             }
-            3 => return Err("Unsupported output feature"),
+            3 => {
+                let invalid = "Invalid script reference";
+                if decoder.tag().map_err(|_| invalid)?.as_u64() != 24 {
+                    return Err(invalid);
+                }
+                let script = decoder.bytes().map_err(|_| invalid)?;
+                crate::advanced_signing::bounded(script).map_err(|_| invalid)?;
+                let mut inner = Decoder::new(script);
+                if inner.array().map_err(|_| invalid)? != Some(2)
+                    || inner.u8().map_err(|_| invalid)? > 3
+                {
+                    return Err(invalid);
+                }
+            }
             _ => {
                 return Err("Unknown output field");
             }

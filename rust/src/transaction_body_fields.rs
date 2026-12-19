@@ -226,25 +226,26 @@ pub fn inspect_body_inputs(tx_bytes: &[u8]) -> Result<Vec<RawTransactionInput>, 
             }
         }
 
-        let count = decoder
-            .array()
-            .map_err(|_| "Invalid inputs array")?
-            .ok_or("Indefinite inputs array unsupported")?;
-
-        if count == 0 || count > 256 {
+        let count = decoder.array().map_err(|_| "Invalid inputs array")?;
+        if matches!(count, Some(0 | 257..)) {
             return Err("Invalid input count");
         }
 
         let mut parsed = Vec::new();
         let mut seen = BTreeSet::new();
-
-        for _ in 0..count {
-            let item_count = decoder
-                .array()
-                .map_err(|_| "Invalid input structure")?
-                .ok_or("Indefinite input unsupported")?;
-
-            if item_count != 2 {
+        while count != Some(parsed.len() as u64) {
+            if count.is_none()
+                && decoder.datatype().map_err(|_| "Invalid inputs array")?
+                    == minicbor::data::Type::Break
+            {
+                decoder.skip().map_err(|_| "Invalid inputs array")?;
+                break;
+            }
+            if parsed.len() >= 256 {
+                return Err("Invalid input count");
+            }
+            let item_count = decoder.array().map_err(|_| "Invalid input structure")?;
+            if !matches!(item_count, Some(2) | None) {
                 return Err("Invalid input array length");
             }
 
@@ -260,6 +261,14 @@ pub fn inspect_body_inputs(tx_bytes: &[u8]) -> Result<Vec<RawTransactionInput>, 
 
             let output_index = u32::try_from(index).map_err(|_| "Input index out of range")?;
 
+            if item_count.is_none() {
+                if decoder.datatype().map_err(|_| "Incomplete input")?
+                    != minicbor::data::Type::Break
+                {
+                    return Err("Invalid input array length");
+                }
+                decoder.skip().map_err(|_| "Incomplete input")?;
+            }
             if !seen.insert((tx_id, output_index)) {
                 return Err("Duplicate transaction input");
             }
@@ -270,6 +279,9 @@ pub fn inspect_body_inputs(tx_bytes: &[u8]) -> Result<Vec<RawTransactionInput>, 
             });
         }
 
+        if parsed.is_empty() {
+            return Err("Invalid input count");
+        }
         inputs = Some(parsed);
     }
 
